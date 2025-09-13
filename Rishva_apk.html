@@ -1,0 +1,2197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduManager</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Merriweather:ital,wght@0,400;0,700;1,400;1,700&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color-start: #fdfdfd;
+            --bg-color-end: #f0f0f0;
+            --surface-color: rgba(255, 255, 255, 0.7);
+            --text-color: #2c2c2c;
+            --secondary-text: #4f4f4f;
+            --accent-color: #3b82f6;
+            --accent-hover: #60a5fa;
+            --border-color: rgba(0, 0, 0, 0.1);
+            --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+            --transition-speed: 0.3s ease;
+            --font-family-heading: 'Poppins', sans-serif;
+            --font-family-body: 'Poppins', sans-serif;
+            --selected-day-bg: #3b82f6;
+            --selected-day-text: #ffffff;
+        }
+
+        body.dark-mode {
+            --bg-color-start: #1a1a1a;
+            --bg-color-end: #101010;
+            --surface-color: rgba(44, 44, 44, 0.7);
+            --text-color: #f0f0f0;
+            --secondary-text: #a0a0a0;
+            --accent-color: #60a5fa;
+            --accent-hover: #3b82f6;
+            --border-color: rgba(255, 255, 255, 0.15);
+            --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+        }
+
+        body {
+            margin: 0;
+            font-family: var(--font-family-body);
+            color: var(--text-color);
+            line-height: 1.6;
+            overflow-x: hidden;
+            background: radial-gradient(circle at center, var(--bg-color-start) 0%, var(--bg-color-end) 100%);
+            position: relative;
+        }
+
+        #background-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            opacity: 0.8;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slideInUp {
+            from { transform: translateY(50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        header {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px 30px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        header h1 {
+            font-family: var(--font-family-heading);
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--text-color);
+            margin-right: 50px; 
+        }
+        
+        nav {
+            display: flex;
+            gap: 40px;
+        }
+
+        #dark-mode-toggle {
+            background: rgba(230, 230, 230, 0.6);
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            padding: 8px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.2rem;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color var(--transition-speed), transform 0.2s ease;
+            margin-left: 20px;
+        }
+        #dark-mode-toggle:hover {
+            transform: scale(1.1);
+        }
+        
+        #dark-mode-toggle svg {
+            width: 20px;
+            height: 20px;
+            fill: var(--text-color);
+        }
+        
+        .sun-icon { display: none; }
+        .moon-icon { display: block; }
+        body.dark-mode .sun-icon { display: block; }
+        body.dark-mode .moon-icon { display: none; }
+
+
+        nav button {
+            background: none;
+            border: none;
+            font-family: var(--font-family-body);
+            font-size: 1rem;
+            font-weight: 500;
+            color: var(--secondary-text);
+            cursor: pointer;
+            padding: 10px 0;
+            transition: color var(--transition-speed), border-bottom var(--transition-speed);
+        }
+
+        nav button:hover {
+            color: var(--text-color);
+        }
+
+        nav button.active {
+            color: var(--text-color);
+            border-bottom: 2px solid var(--text-color);
+        }
+
+        section {
+            display: none;
+            padding: 40px;
+            min-height: calc(100vh - 80px);
+            animation: fadeIn 0.8s ease-in-out;
+            position: relative;
+            z-index: 1;
+        }
+
+        section.active {
+            display: block;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        .home-container h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: 3.2rem;
+            text-align: center;
+            margin-bottom: 15px;
+            font-weight: 700;
+            color: var(--text-color);
+            animation: fadeIn 1s ease-in-out;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .home-container p.intro {
+            text-align: center;
+            max-width: 700px;
+            margin: 0 auto 50px;
+            color: var(--secondary-text);
+            font-size: 1.1rem;
+            animation: fadeIn 1.2s ease-in-out;
+        }
+
+        .home-grid {
+            display: grid;
+            gap: 25px;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            animation: fadeIn 1.5s ease-in-out;
+        }
+
+        .card {
+            background: var(--surface-color);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: var(--card-shadow);
+            border: 1px solid var(--border-color);
+            transition: transform var(--transition-speed), box-shadow var(--transition-speed), background var(--transition-speed);
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.1);
+            background: rgba(255, 255, 255, 0.8);
+        }
+
+        .card h3 {
+            font-family: var(--font-family-heading);
+            font-size: 1.5rem;
+            margin-top: 0;
+            color: var(--text-color);
+            font-weight: 600;
+        }
+
+        .card p {
+            font-style: normal;
+        }
+
+        .about-section {
+            text-align: center;
+            margin-top: 60px;
+            padding-top: 40px;
+            border-top: 1px dashed var(--border-color);
+        }
+
+        .about-section p {
+            font-style: normal;
+            max-width: 800px;
+            margin: 0 auto 20px;
+        }
+
+        .team-members {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .member {
+            text-align: center;
+            font-size: 0.95rem;
+            color: var(--secondary-text);
+        }
+        
+        .member span {
+            display: block;
+            color: var(--text-color);
+            font-weight: 700;
+        }
+
+        /* Auth Pages */
+        .auth-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: calc(100vh - 80px);
+        }
+        
+        .auth-card {
+            background: var(--surface-color);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: var(--card-shadow);
+            border: 1px solid var(--border-color);
+            width: 100%;
+            max-width: 450px;
+            text-align: center;
+            animation: slideInUp 0.6s ease-out;
+        }
+
+        .auth-card h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: 2.2rem;
+            margin-bottom: 30px;
+            color: var(--text-color);
+            font-weight: 700;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .input-group {
+            text-align: left;
+            margin-bottom: 25px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            font-size: 0.95rem;
+            color: var(--secondary-text);
+        }
+
+        .input-group input, .input-group select, .input-group textarea {
+            width: 100%;
+            padding: 12px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-family: var(--font-family-body);
+            font-size: 1rem;
+            outline: none;
+            background: rgba(240, 240, 240, 0.8);
+            color: var(--text-color);
+            transition: border-color var(--transition-speed), box-shadow var(--transition-speed);
+        }
+
+        .input-group input:focus, .input-group select:focus, .input-group textarea:focus {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 6px;
+            background: var(--accent-color);
+            color: #ffffff;
+            font-family: var(--font-family-body);
+            font-weight: 700;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+        }
+
+        .btn-submit:hover {
+            background: var(--accent-hover);
+            transform: translateY(-2px);
+        }
+
+        /* Calendar */
+        #calendar-container {
+            background: var(--surface-color);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: var(--card-shadow);
+            border: 1px solid var(--border-color);
+            animation: fadeIn 1s ease-in-out;
+            margin-top: 20px;
+        }
+
+        .calendar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 0 10px;
+        }
+        
+        .calendar-nav-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .calendar-nav-buttons button, .today-button {
+            background: rgba(230, 230, 230, 0.6);
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-family: var(--font-family-body);
+            transition: background-color var(--transition-speed), border-color var(--transition-speed);
+        }
+
+        .calendar-nav-buttons button:hover, .today-button:hover {
+            background: #e0e0e0;
+            border-color: #cccccc;
+        }
+        
+        .month-year-heading {
+            font-size: 1.8rem;
+            font-weight: 700;
+            font-family: 'Playfair Display', serif;
+        }
+        
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+        }
+
+        .day-header, .calendar-day {
+            text-align: center;
+            padding: 15px 5px;
+            font-family: var(--font-family-body);
+        }
+
+        .day-header {
+            font-weight: 700;
+            color: var(--secondary-text);
+            padding: 10px 5px;
+        }
+        
+        .calendar-day {
+            min-height: 120px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            padding: 10px;
+            cursor: pointer;
+            transition: background-color var(--transition-speed);
+        }
+        
+        .calendar-day:hover:not(.inactive) {
+            background-color: #f9f9f9;
+        }
+        
+        .calendar-day.inactive {
+            color: var(--secondary-text);
+            background-color: #f7f7f7;
+            border-color: #eee;
+            cursor: default;
+        }
+        
+        .calendar-day.inactive .day-number {
+            opacity: 0.5;
+        }
+
+        .calendar-day.today {
+            border: 2px solid var(--accent-color);
+            background-color: #f0f8ff; /* A light blue to stand out */
+            color: var(--text-color); /* Ensure text is visible */
+        }
+        
+        body.dark-mode .calendar-day.today {
+            background-color: #2a3a50; /* A dark blue for dark mode */
+        }
+
+        .day-number {
+            font-weight: 700;
+            font-size: 1.2rem;
+            margin-bottom: 5px;
+        }
+
+        .event {
+            width: 100%;
+            background-color: var(--accent-color);
+            color: #ffffff;
+            padding: 5px 8px;
+            margin-bottom: 5px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            cursor: pointer;
+            font-weight: bold;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .event:hover {
+            background-color: var(--accent-hover);
+        }
+
+        .event-main-image {
+            width: 100%;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 4px;
+            margin-top: 5px;
+        }
+        
+        .event-files a {
+            display: block;
+            font-size: 0.8rem;
+            color: #ffffff;
+            margin-top: 4px;
+            text-decoration: underline;
+        }
+
+        .login-role-selector {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 25px;
+            gap: 15px;
+        }
+
+        .login-role-selector label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--secondary-text);
+            font-size: 1rem;
+            cursor: pointer;
+            transition: color var(--transition-speed);
+        }
+        
+        .login-role-selector input[type="radio"] {
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border: 2px solid var(--secondary-text);
+            border-radius: 50%;
+            position: relative;
+            cursor: pointer;
+            transition: border-color var(--transition-speed);
+        }
+
+        .login-role-selector input[type="radio"]:checked {
+            border-color: var(--text-color);
+        }
+
+        .login-role-selector input[type="radio"]:checked::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 10px;
+            height: 10px;
+            background: var(--text-color);
+            border-radius: 50%;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+        
+        .admin-content-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 25px;
+        }
+
+        .list-container.auth-card {
+            max-width: 800px;
+            width: 100%;
+        }
+
+        /* Admin Section Specific Styles */
+        #admin-actions .auth-card {
+            margin: 0;
+            text-align: left;
+        }
+        
+        #admin-actions h3 {
+            text-align: center;
+        }
+
+        .list-container {
+            margin-top: 40px;
+        }
+
+        .list-container ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .list-item {
+            background: #f9f9f9;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .list-item button {
+            background: none;
+            border: 1px solid var(--accent-color);
+            color: var(--accent-color);
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background var(--transition-speed), color var(--transition-speed);
+        }
+        
+        .list-item button:hover {
+            background: var(--accent-color);
+            color: #ffffff;
+        }
+        
+        /* Chatbot Styles */
+        #chatbot-toggle {
+            position: fixed;
+            bottom: 25px;
+            right: 25px;
+            background: var(--accent-color);
+            color: #ffffff;
+            border: none;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            transition: transform var(--transition-speed), box-shadow var(--transition-speed);
+            z-index: 101;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        #chatbot-toggle svg {
+            width: 30px;
+            height: 30px;
+            fill: #ffffff;
+        }
+
+
+        #chatbot-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 16px rgba(0,0,0,0.2);
+        }
+
+        #chatbot {
+            position: fixed;
+            bottom: 100px;
+            right: 25px;
+            width: 350px;
+            height: 450px;
+            background: rgba(250, 250, 250, 0.9);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--border-color);
+            border-radius: 15px;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: var(--card-shadow);
+            animation: scaleIn 0.4s ease-out;
+            z-index: 101;
+        }
+        
+        @keyframes scaleIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        #chatbot-header {
+            padding: 12px;
+            background: #f0f0f0;
+            color: var(--text-color);
+            font-weight: 600;
+            text-align: center;
+            border-top-left-radius: 15px;
+            border-top-right-radius: 15px;
+            position: relative;
+        }
+        
+        #chatbot-close {
+            position: absolute;
+            top: 50%;
+            right: 15px;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            font-size: 1.8rem;
+            line-height: 1;
+            cursor: pointer;
+            color: var(--secondary-text);
+            padding: 0 5px;
+            transition: color var(--transition-speed);
+        }
+
+        #chatbot-close:hover {
+            color: var(--text-color);
+        }
+
+        #chatbot-messages {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .msg {
+            padding: 12px;
+            border-radius: 10px;
+            max-width: 80%;
+            font-size: 0.95rem;
+            font-family: var(--font-family-body);
+        }
+
+        .user { background: #e1e1e1; color: var(--text-color); margin-left: auto; border-bottom-right-radius: 2px; }
+        .bot { background: var(--accent-color); color: #ffffff; margin-right: auto; border-bottom-left-radius: 2px; }
+        
+        #chatbot-input {
+            display: flex;
+            border-top: 1px solid var(--border-color);
+        }
+
+        #chatbot-input input {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            outline: none;
+            font-family: var(--font-family-body);
+            font-size: 0.9rem;
+            background: transparent;
+            color: var(--text-color);
+        }
+
+        #chatbot-input button {
+            background: var(--accent-color);
+            border: none;
+            color: #ffffff;
+            padding: 12px 18px;
+            cursor: pointer;
+            transition: background var(--transition-speed);
+        }
+
+        #chatbot-input button:hover {
+            background: var(--accent-hover);
+        }
+
+        /* --- Custom Modal Styles --- */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 200;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.4);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            width: 90%;
+            max-width: 450px;
+            animation: fadeIn 0.3s ease-in-out;
+            text-align: center;
+        }
+        
+        .modal-content h3 {
+            margin-top: 0;
+            color: var(--text-color);
+        }
+
+        .modal-content textarea {
+            width: calc(100% - 24px);
+            padding: 12px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: #f0f0f0;
+            color: var(--text-color);
+        }
+        
+        .file-upload-group {
+            text-align: left;
+            margin-bottom: 15px;
+        }
+        
+        .file-upload-group label {
+            font-weight: 500;
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+        }
+
+        .file-upload-group input[type="file"] {
+            width: 100%;
+            font-size: 0.9rem;
+        }
+        
+        .file-upload-group .current-file {
+            font-size: 0.85rem;
+            color: var(--secondary-text);
+            font-style: italic;
+        }
+        
+        .modal-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .modal-button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background var(--transition-speed);
+        }
+        
+        .modal-button.primary {
+            background-color: var(--accent-color);
+            color: #ffffff;
+        }
+        .modal-button.primary:hover {
+            background-color: var(--accent-hover);
+        }
+
+        .modal-button.secondary {
+            background-color: #e0e0e0;
+            color: var(--text-color);
+        }
+        .modal-button.secondary:hover {
+            background-color: #d0d0d0;
+        }
+        
+        /* --- Article Modal Specific Styles --- */
+        #article-modal .modal-content {
+            max-width: 800px;
+            text-align: left;
+        }
+        
+        #article-main-image {
+            width: 100%;
+            max-height: 400px;
+            object-fit: cover;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        #article-description {
+            white-space: pre-wrap;
+            margin-bottom: 20px;
+            color: var(--secondary-text);
+        }
+        
+        .article-section {
+            margin-top: 25px;
+            padding-top: 15px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .article-section h4 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+        
+        #article-additional-images {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 10px;
+        }
+        
+        #article-additional-images img {
+            width: 100%;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+        
+        #article-files a {
+            display: block;
+            margin-bottom: 5px;
+            color: var(--accent-color);
+            text-decoration: none;
+        }
+        #article-files a:hover {
+            text-decoration: underline;
+        }
+
+        #article-results {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 8px;
+            white-space: pre-wrap;
+        }
+
+        body.dark-mode .input-group input, 
+        body.dark-mode .input-group select, 
+        body.dark-mode .input-group textarea,
+        body.dark-mode .modal-content textarea {
+            background: rgba(30, 30, 30, 0.8);
+            color: var(--text-color);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        body.dark-mode .calendar-day.inactive {
+            color: var(--secondary-text);
+            background-color: #2a2a2a;
+            border-color: #333;
+        }
+        
+        body.dark-mode .calendar-day:hover:not(.inactive) {
+            background-color: #2c2c2c;
+        }
+        
+        body.dark-mode .list-item {
+            background: #2c2c2c;
+        }
+
+        body.dark-mode #chatbot {
+            background: rgba(40, 40, 40, 0.9);
+        }
+        body.dark-mode #chatbot-header {
+            background: #2a2a2a;
+        }
+        
+        body.dark-mode .user {
+            background: #4f4f4f;
+        }
+
+        body.dark-mode .modal-content {
+            background: #2c2c2c;
+        }
+        
+        body.dark-mode #article-results {
+            background: #252525;
+        }
+
+        body.dark-mode #dark-mode-toggle {
+            background: rgba(60, 60, 60, 0.6);
+            border-color: var(--border-color);
+        }
+
+        /* --- Custom Dark Mode Header --- */
+        body.dark-mode header {
+            background: #ffffff;
+            border-bottom-color: #e0e0e0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+        }
+
+        body.dark-mode header h1 {
+            color: #2c2c2c;
+        }
+
+        body.dark-mode header nav button {
+            color: #4f4f4f;
+        }
+
+        body.dark-mode header nav button:hover {
+            color: #2c2c2c;
+        }
+
+        body.dark-mode header nav button.active {
+            color: #2c2c2c;
+            border-bottom: 2px solid #2c2c2c;
+        }
+
+        body.dark-mode #dark-mode-toggle {
+            background: rgba(230, 230, 230, 0.8);
+            border-color: #e0e0e0;
+        }
+
+        body.dark-mode #dark-mode-toggle svg {
+            fill: #2c2c2c;
+        }
+
+
+        /* --- Mobile Responsiveness --- */
+        @media (max-width: 768px) {
+            header {
+                flex-direction: column;
+                padding: 10px 15px;
+                align-items: flex-start;
+            }
+
+            header h1 {
+                margin-right: 0;
+                margin-bottom: 10px;
+                font-size: 1.5rem;
+            }
+
+            nav {
+                width: 100%;
+                justify-content: space-around;
+                gap: 10px;
+                flex-wrap: wrap;
+            }
+            
+            nav button {
+                font-size: 0.9rem;
+                padding: 5px 0;
+            }
+
+            section {
+                padding: 20px 10px;
+            }
+
+            .container {
+                padding: 0 5px;
+            }
+
+            .home-container h2 {
+                font-size: 2.5rem;
+            }
+            
+            .home-container p.intro {
+                font-size: 1rem;
+                margin-bottom: 30px;
+            }
+
+            .auth-card {
+                padding: 25px;
+            }
+
+            .auth-card h2 {
+                font-size: 1.8rem;
+                margin-bottom: 20px;
+            }
+            
+            .calendar-header {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .calendar-grid {
+                grid-template-columns: repeat(7, 1fr);
+                gap: 3px;
+            }
+            
+            .day-header, .calendar-day {
+                font-size: 0.8rem;
+                padding: 8px 2px;
+                min-height: 80px;
+            }
+            
+            .day-number {
+                font-size: 1rem;
+            }
+
+            .event {
+                font-size: 0.75rem;
+                padding: 3px 5px;
+            }
+
+            #chatbot {
+                width: 90%;
+                height: 70vh;
+                bottom: 20px;
+                right: 5%;
+                border-radius: 10px;
+            }
+
+            #chatbot-toggle {
+                bottom: 20px;
+                right: 20px;
+                width: 50px;
+                height: 50px;
+            }
+            
+            #chatbot-toggle svg {
+                width: 24px;
+                height: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="background-canvas"></canvas>
+
+    <header>
+        <div style="display: flex; align-items: center;">
+            <h1>EduManager</h1>
+            <nav>
+                <button data-tab="home" class="active">Home</button>
+                <button data-tab="register" id="nav-register">School Registration</button>
+                <button data-tab="login" id="nav-login">Login</button>
+                <button data-tab="admin" id="nav-admin" class="hidden">Dashboard</button>
+                <button data-tab="manage-teachers" id="nav-manage-teachers" class="hidden">Manage Teachers</button>
+                <button data-tab="manage-students" id="nav-manage-students" class="hidden">Manage Students</button>
+                <button data-tab="plan" id="nav-plan" class="hidden">Plan</button>
+                <button data-tab="logout" id="nav-logout" class="hidden">Logout</button>
+            </nav>
+        </div>
+        <button id="dark-mode-toggle" title="Toggle dark/light mode">
+            <svg class="moon-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 11.807A9.002 9.002 0 0 1 10.049 2a10.002 10.002 0 0 0-8.038 9.951c0 5.523 4.477 10 10 10 4.333 0 8.06-2.748 9.423-6.58A9.01 9.01 0 0 1 12 11.807Z"/></svg>
+            <svg class="sun-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18a6 6 0 1 1 0-12 6 6 0 0 1 0 12Zm0-2a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM11 1h2v3h-2V1Zm0 19h2v3h-2v-3ZM3.54 4.95l1.41-1.41L7.05 5.64 5.64 7.05 3.54 4.95ZM16.95 18.36l1.41-1.41L20.46 19.05l-1.41 1.41-2.1-2.1ZM1 11v2h3v-2H1Zm19 0v2h3v-2h-3ZM5.64 16.95l1.41 1.41L4.95 20.46l-1.41-1.41L5.64 16.95Zm12.72-14.14l1.41 1.41L19.05 4.95l-1.41-1.41-2.1 2.1Z"/></svg>
+        </button>
+    </header>
+
+    <section id="home" class="active">
+        <div class="container home-container">
+            <h2>Welcome to EduManager ✨</h2>
+            <p class="intro">
+                Your all-in-one solution to simplify school management, scheduling, and communication.
+                Efficiently manage your school's data, events, and day-to-day operations with our intuitive platform.
+            </p>
+            <div class="home-grid">
+                <div class="card">
+                    <h3>Secure & Simple 🔐</h3>
+                    <p>Register and log in with ease, ensuring your data is safe and accessible only to authorized personnel.</p>
+                </div>
+                <div class="card">
+                    <h3>Dynamic Calendar 🗓️</h3>
+                    <p>Organize academic events, deadlines, and school activities with our powerful, interactive calendar system.</p>
+                </div>
+                <div class="card">
+                    <h3>Intelligent Chatbot 🤖</h3>
+                    <p>Get instant assistance and guidance from our smart assistant, EduBot, available 24/7 to answer your questions.</p>
+                </div>
+                <div class="card">
+                    <h3>Streamlined Management 🚀</h3>
+                    <p>From student records to event planning, our platform helps you manage everything in one centralized place.</p>
+                </div>
+            </div>
+            <div class="about-section">
+                <h3>About the Founders</h3>
+                <p>EduManager is built by Siddireddi Amogh Naidu, Krish Yanth, and Rishva N from Ology. Our mission is to transform educational management by providing modern, intuitive, and secure tools.</p>
+                <div class="team-members">
+                    <div class="member"><span>Siddireddi Amogh Naidu</span><br>Developer</div>
+                    <div class="member"><span>Krish Yanth</span><br>Developer</div>
+                    <div class="member"><span>Rishva N</span><br>Designer</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="register">
+        <div class="auth-container">
+            <div class="auth-card">
+                <h2>Admin Registration</h2>
+                <form id="admin-register-form">
+                    <p style="color: var(--secondary-text);">Register a new school and create the admin account for it.</p>
+                    <div class="input-group">
+                        <label for="reg-school-name">School Name</label>
+                        <input type="text" id="reg-school-name" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="reg-admin-id">Admin ID</label>
+                        <input type="text" id="reg-admin-id" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="reg-password">Password</label>
+                        <input type="password" id="reg-password" required>
+                    </div>
+                    <button type="submit" class="btn-submit">Register</button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <section id="login">
+        <div class="auth-container">
+            <div class="auth-card">
+                <h2>Login</h2>
+                <form id="login-form">
+                    <div class="login-role-selector">
+                        <label>
+                            <input type="radio" name="login-role" value="admin"> Admin
+                        </label>
+                        <label>
+                            <input type="radio" name="login-role" value="teacher" checked> Teacher
+                        </label>
+                        <label>
+                            <input type="radio" name="login-role" value="student"> Student
+                        </label>
+                    </div>
+                    <div class="input-group admin-login hidden">
+                        <label for="log-admin-id">Admin ID</label>
+                        <input type="text" id="log-admin-id">
+                    </div>
+                    <div class="input-group teacher-login">
+                        <label for="log-teacher-id">Teacher ID</label>
+                        <input type="text" id="log-teacher-id">
+                        <label for="log-teacher-name">Teacher Name</label>
+                        <input type="text" id="log-teacher-name">
+                    </div>
+                    <div class="input-group student-login hidden">
+                        <label for="log-student-name">Student Name</label>
+                        <input type="text" id="log-student-name">
+                        <label for="log-student-id">Student ID</label>
+                        <input type="text" id="log-student-id">
+                    </div>
+                    <div class="input-group">
+                        <label for="log-school-name">School</label>
+                        <select id="log-school-name" required></select>
+                    </div>
+                    <div class="input-group">
+                        <label for="log-password">Password</label>
+                        <input type="password" id="log-password" required>
+                    </div>
+                    <button type="submit" class="btn-submit">Login</button>
+                </form>
+            </div>
+        </div>
+    </section>
+    
+    <section id="admin">
+        <div class="container">
+            <h2 style="text-align: center; margin-bottom: 30px;">Admin Dashboard</h2>
+            <div class="admin-content-wrapper">
+                <div class="auth-card">
+                    <h3>Add New Teacher</h3>
+                    <form id="admin-add-teacher-form">
+                        <div class="input-group">
+                            <label for="admin-add-teacher-school">School</label>
+                            <select id="admin-add-teacher-school" required></select>
+                        </div>
+                        <div class="input-group">
+                            <label for="admin-add-teacher-id">Teacher ID</label>
+                            <input type="text" id="admin-add-teacher-id" required>
+                        </div>
+                        <div class="input-group">
+                            <label for="admin-add-teacher-name">Teacher Name</label>
+                            <input type="text" id="admin-add-teacher-name" required>
+                        </div>
+                        <div class="input-group">
+                            <label for="admin-add-teacher-password">Password</label>
+                            <input type="password" id="admin-add-teacher-password" required>
+                        </div>
+                        <button type="submit" class="btn-submit">Add Teacher</button>
+                    </form>
+                </div>
+
+                <div class="list-container auth-card">
+                    <h3>Registered Schools</h3>
+                    <ul id="school-list"></ul>
+                </div>
+                <div class="list-container auth-card">
+                    <h3>Registered Teachers</h3>
+                    <ul id="teacher-list"></ul>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <section id="manage-teachers">
+        <div class="container">
+            <h2 style="text-align: center; margin-bottom: 20px;">Your School's Teachers</h2>
+            <div class="auth-card" style="margin: 0 auto;">
+                <ul id="teacher-list-school"></ul>
+            </div>
+        </div>
+    </section>
+
+    <section id="manage-students">
+        <div class="container">
+            <h2 style="text-align:center; margin-bottom:20px;">Manage Students</h2>
+            <div class="auth-card" style="margin: 0 auto;">
+                <h3 style="text-align: center; color: var(--text-color);">Add New Student</h3>
+                <form id="add-student-form">
+                    <div class="input-group">
+                        <label for="student-name">Student Name</label>
+                        <input type="text" id="student-name" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="student-id">Student ID</label>
+                        <input type="text" id="student-id" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="student-password">Password</label>
+                        <input type="password" id="student-password" required>
+                    </div>
+                    <button type="submit" class="btn-submit">Add Student</button>
+                </form>
+            </div>
+            <div class="auth-card" style="margin: 40px auto 0;">
+                <h3 style="text-align: center; color: var(--text-color);">Your Students</h3>
+                <ul id="student-list"></ul>
+            </div>
+        </div>
+    </section>
+
+    <section id="plan">
+        <div class="container">
+            <h2 style="text-align:center; margin-bottom:20px;">School Calendar</h2>
+            <div id="calendar-container">
+                <div class="calendar-header">
+                    <div class="calendar-nav-buttons">
+                        <button id="prev-month"> &lt; </button>
+                        <button id="next-month"> &gt; </button>
+                    </div>
+                    <div id="current-month-year" class="month-year-heading"></div>
+                    <button id="today-button" class="today-button">Today</button>
+                </div>
+                <div class="calendar-grid">
+                    <div class="day-header">SUN</div>
+                    <div class="day-header">MON</div>
+                    <div class="day-header">TUE</div>
+                    <div class="day-header">WED</div>
+                    <div class="day-header">THU</div>
+                    <div class="day-header">FRI</div>
+                    <div class="day-header">SAT</div>
+                </div>
+            </div>
+            <div class="auth-card" style="margin-top: 25px; text-align: center;">
+                <h3>Import Events from File</h3>
+                <p style="color: var(--secondary-text); font-size: 0.9rem; margin-top: -15px; margin-bottom: 20px;">
+                    Upload an Excel (.xlsx) or CSV (.csv) file. <br>
+                    Required columns: 'Date' (YYYY-MM-DD), 'Name', 'Description', and 'ImageURL' (optional).
+                </p>
+                <button id="import-events-btn" class="btn-submit" style="max-width: 250px; margin: 0 auto;">Select File</button>
+                <input type="file" id="import-file-input" class="hidden" accept=".xlsx,.csv">
+            </div>
+        </div>
+    </section>
+
+    <button id="chatbot-toggle" title="Open Chatbot">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 2H4c-1.103 0-2 .897-2 2v18l4-4h14c1.103 0 2-.897 2-2V4c0-1.103-.897-2-2-2Zm0 14H6.414L4 18V4h16v12Z"/></svg>
+    </button>
+    <div id="chatbot">
+        <div id="chatbot-header">
+            EduBot
+            <button id="chatbot-close" title="Close Chat">&times;</button>
+        </div>
+        <div id="chatbot-messages"></div>
+        <div id="chatbot-input">
+            <input type="text" id="chat-input" placeholder="Ask EduBot...">
+            <button id="send-chat">Send</button>
+        </div>
+    </div>
+
+    <!-- Add/Edit Event Modal -->
+    <div id="event-modal" class="modal">
+        <div class="modal-content">
+            <h3 id="modal-title">Add Event</h3>
+            <div class="input-group">
+                <label for="event-title-input">Event Title</label>
+                <input type="text" id="event-title-input" placeholder="Title of the event...">
+            </div>
+            <div class="input-group">
+                <label for="event-desc-input">Description</label>
+                <textarea id="event-desc-input" placeholder="Full event description..." rows="4"></textarea>
+            </div>
+            <div class="file-upload-group">
+                <label for="event-main-image-upload">Main Image (Displays on Calendar)</label>
+                <span class="current-file" id="current-main-image-name"></span>
+                <input type="file" id="event-main-image-upload" accept="image/*">
+            </div>
+            <div class="file-upload-group">
+                <label for="event-additional-images-upload">Additional Images</label>
+                <span class="current-file" id="current-additional-images-name"></span>
+                <input type="file" id="event-additional-images-upload" accept="image/*" multiple>
+            </div>
+            <div class="file-upload-group">
+                <label for="event-files-upload">Additional File(s)</label>
+                <span class="current-file" id="current-files-name"></span>
+                <input type="file" id="event-files-upload" multiple>
+            </div>
+            <div class="modal-buttons">
+                <button id="modal-cancel" class="modal-button secondary">Cancel</button>
+                <button id="modal-save" class="modal-button primary">Save Event</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Article View Modal -->
+    <div id="article-modal" class="modal">
+        <div class="modal-content">
+            <h3 id="article-title" style="font-family: 'Playfair Display', serif; font-size: 2rem;"></h3>
+            <img id="article-main-image" src="" alt="Event Main Image" style="display: none;">
+            <p id="article-description"></p>
+
+            <div id="article-additional-images-container" class="article-section" style="display: none;">
+                <h4>Gallery</h4>
+                <div id="article-additional-images"></div>
+            </div>
+
+            <div id="article-files-container" class="article-section" style="display: none;">
+                <h4>Downloads</h4>
+                <div id="article-files"></div>
+            </div>
+
+            <div id="article-results-container" class="article-section" style="display: none;">
+                <h4>Results</h4>
+                <div id="article-results"></div>
+            </div>
+            
+            <div class="modal-buttons">
+                <button id="article-close" class="modal-button secondary">Close</button>
+                <button id="article-publish-results" class="modal-button primary hidden">Publish Results</button>
+                <button id="article-edit" class="modal-button primary hidden">Edit Event</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Publish Results Modal -->
+    <div id="results-modal" class="modal">
+        <div class="modal-content">
+            <h3>Publish Results</h3>
+            <textarea id="results-text" placeholder="Enter event results..." rows="6"></textarea>
+            <div class="modal-buttons">
+                <button id="results-cancel" class="modal-button secondary">Cancel</button>
+                <button id="results-save" class="modal-button primary">Save Results</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Alert Modal -->
+    <div id="alert-modal" class="modal">
+        <div class="modal-content">
+            <h3 id="alert-title">Notification</h3>
+            <p id="alert-message" style="color: var(--secondary-text); margin-top: 15px;"></p>
+            <div class="modal-buttons" style="margin-top: 25px;">
+                <button id="alert-ok" class="modal-button primary">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Starfield / Constellation Animation JavaScript
+        const canvas = document.getElementById('background-canvas');
+        const ctx = canvas.getContext('2d');
+        let stars = [];
+        const starCount = 600;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = document.documentElement.scrollHeight;
+        }
+
+        class Star {
+            constructor(x, y, radius, color, velocity) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.color = color;
+                this.velocity = velocity;
+                this.originalRadius = radius;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2, false);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+            }
+
+            update() {
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+
+                if (this.x < 0 || this.x > canvas.width || this.y < 0 || this.y > canvas.height) {
+                    this.reset();
+                }
+
+                this.draw();
+            }
+
+            reset() {
+                const edge = Math.floor(Math.random() * 4); // 0: top, 1: right, 2: bottom, 3: left
+                switch (edge) {
+                    case 0: // top
+                        this.x = Math.random() * canvas.width;
+                        this.y = 0;
+                        this.velocity.x = (Math.random() - 0.5) * 0.3;
+                        this.velocity.y = Math.random() * 0.3 + 0.15;
+                        break;
+                    case 1: // right
+                        this.x = canvas.width;
+                        this.y = Math.random() * canvas.height;
+                        this.velocity.x = -(Math.random() * 0.3 + 0.15);
+                        this.velocity.y = (Math.random() - 0.5) * 0.3;
+                        break;
+                    case 2: // bottom
+                        this.x = Math.random() * canvas.width;
+                        this.y = canvas.height;
+                        this.velocity.x = (Math.random() - 0.5) * 0.3;
+                        this.velocity.y = -(Math.random() * 0.3 + 0.15);
+                        break;
+                    case 3: // left
+                        this.x = 0;
+                        this.y = Math.random() * canvas.height;
+                        this.velocity.x = Math.random() * 0.3 + 0.15;
+                        this.velocity.y = (Math.random() - 0.5) * 0.3;
+                        break;
+                }
+                this.radius = this.originalRadius;
+            }
+        }
+
+        function init() {
+            stars = [];
+            const isDarkMode = document.body.classList.contains('dark-mode');
+            for (let i = 0; i < starCount; i++) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                const radius = Math.random() * 1.5 + 0.5;
+                const color = isDarkMode 
+                    ? `rgba(240, 240, 240, ${Math.random() * 0.7 + 0.2})`
+                    : `rgba(44, 44, 44, ${Math.random() * 0.8 + 0.2})`;
+                const velocity = { x: (Math.random() - 0.5) * 0.3, y: (Math.random() - 0.5) * 0.3 };
+                stars.push(new Star(x, y, radius, color, velocity));
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const isDarkMode = document.body.classList.contains('dark-mode');
+
+            stars.forEach(star => {
+                star.update();
+
+                stars.forEach(otherStar => {
+                    const dx = star.x - otherStar.x;
+                    const dy = star.y - otherStar.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+
+                    if (distance < 100) {
+                        ctx.beginPath();
+                        ctx.moveTo(star.x, star.y);
+                        ctx.lineTo(otherStar.x, otherStar.y);
+                        ctx.strokeStyle = isDarkMode 
+                            ? `rgba(240, 240, 240, ${1 - distance / 100})`
+                            : `rgba(44, 44, 44, ${1 - distance / 100})`;
+                        ctx.stroke();
+                    }
+                });
+            });
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        init();
+        animate();
+
+        // --- Core Application Logic ---
+
+        const state = {
+            loggedInUser: null,
+            userRole: null,
+            schools: [],
+            admins: [],
+            teachers: [],
+            students: [],
+            currentDate: new Date(),
+            events: {}, // key: 'YYYY-MM-DD', value: [{ title, description, mainImageUrl, additionalImages, files, results }]
+        };
+
+        const navButtons = document.querySelectorAll('nav button');
+        const sections = document.querySelectorAll('section');
+        const loginForm = document.getElementById('login-form');
+        const adminRegisterForm = document.getElementById('admin-register-form');
+        const adminAddTeacherForm = document.getElementById('admin-add-teacher-form');
+        const teacherAddStudentForm = document.getElementById('add-student-form');
+        const navAdmin = document.getElementById('nav-admin');
+        const navManageTeachers = document.getElementById('nav-manage-teachers');
+        const navManageStudents = document.getElementById('nav-manage-students');
+        const navPlan = document.getElementById('nav-plan');
+        const navLogout = document.getElementById('nav-logout');
+
+        // Initial check to see if we have data in localStorage
+        const storedSchools = localStorage.getItem('schools');
+        if (storedSchools) state.schools = JSON.parse(storedSchools);
+        const storedAdmins = localStorage.getItem('admins');
+        if (storedAdmins) state.admins = JSON.parse(storedAdmins);
+        const storedTeachers = localStorage.getItem('teachers');
+        if (storedTeachers) state.teachers = JSON.parse(storedTeachers);
+        const storedStudents = localStorage.getItem('students');
+        if (storedStudents) state.students = JSON.parse(storedStudents);
+        const storedEvents = localStorage.getItem('events');
+        if (storedEvents) state.events = JSON.parse(storedEvents);
+
+        function saveData() {
+            localStorage.setItem('schools', JSON.stringify(state.schools));
+            localStorage.setItem('admins', JSON.stringify(state.admins));
+            localStorage.setItem('teachers', JSON.stringify(state.teachers));
+            localStorage.setItem('students', JSON.stringify(state.students));
+            localStorage.setItem('events', JSON.stringify(state.events));
+        }
+
+        // --- Custom Alert Modal ---
+        const alertModal = document.getElementById('alert-modal');
+        const alertTitle = document.getElementById('alert-title');
+        const alertMessage = document.getElementById('alert-message');
+        const alertOkBtn = document.getElementById('alert-ok');
+
+        function showAlert(title, message) {
+            alertTitle.textContent = title;
+            alertMessage.textContent = message;
+            alertModal.style.display = 'flex';
+        }
+
+        alertOkBtn.addEventListener('click', () => {
+            alertModal.style.display = 'none';
+        });
+
+
+        // --- Add/Edit Event Modal ---
+        const eventModal = document.getElementById('event-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const eventTitleInput = document.getElementById('event-title-input');
+        const eventDescInput = document.getElementById('event-desc-input');
+        const eventMainImageUpload = document.getElementById('event-main-image-upload');
+        const eventAdditionalImagesUpload = document.getElementById('event-additional-images-upload');
+        const eventFilesUpload = document.getElementById('event-files-upload');
+        const currentMainImageName = document.getElementById('current-main-image-name');
+        const currentAdditionalImagesName = document.getElementById('current-additional-images-name');
+        const currentFilesName = document.getElementById('current-files-name');
+        const modalCancelBtn = document.getElementById('modal-cancel');
+        const modalSaveBtn = document.getElementById('modal-save');
+        let currentDayDate = null;
+        let editingEventIndex = -1;
+
+        function showEventEditModal(date, eventToEdit = null, index = -1) {
+            currentDayDate = date;
+            editingEventIndex = index;
+            eventModal.style.display = 'flex';
+            
+            // Clear previous state
+            eventTitleInput.value = '';
+            eventDescInput.value = '';
+            eventMainImageUpload.value = '';
+            eventAdditionalImagesUpload.value = '';
+            eventFilesUpload.value = '';
+            currentMainImageName.textContent = '';
+            currentAdditionalImagesName.textContent = '';
+            currentFilesName.textContent = '';
+
+            if (eventToEdit) {
+                modalTitle.textContent = "Edit Event";
+                eventTitleInput.value = eventToEdit.title;
+                eventDescInput.value = eventToEdit.description;
+                if(eventToEdit.mainImageUrl) currentMainImageName.textContent = `Current: ${eventToEdit.mainImageUrl.name}`;
+                if(eventToEdit.additionalImages && eventToEdit.additionalImages.length > 0) currentAdditionalImagesName.textContent = `Current: ${eventToEdit.additionalImages.length} image(s)`;
+                if(eventToEdit.files && eventToEdit.files.length > 0) currentFilesName.textContent = `Current: ${eventToEdit.files.length} file(s)`;
+            } else {
+                modalTitle.textContent = "Add Event";
+            }
+        }
+
+        function hideEventEditModal() {
+            eventModal.style.display = 'none';
+        }
+
+        modalCancelBtn.addEventListener('click', hideEventEditModal);
+
+        // Helper to read file as Base64 Data URL
+        function readFileAsDataURL(file) {
+            return new Promise((resolve, reject) => {
+                if (!file) {
+                    resolve(null);
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = () => resolve({ name: file.name, dataUrl: reader.result });
+                reader.onerror = error => reject(error);
+                reader.readAsDataURL(file);
+            });
+        }
+        
+        modalSaveBtn.addEventListener('click', async () => {
+            modalSaveBtn.disabled = true;
+            modalSaveBtn.textContent = 'Saving...';
+            const eventTitle = eventTitleInput.value.trim();
+            const eventDesc = eventDescInput.value.trim();
+
+            if (!eventTitle) {
+                showAlert('Error', 'Event title cannot be empty.');
+                modalSaveBtn.disabled = false;
+                modalSaveBtn.textContent = 'Save Event';
+                return;
+            }
+
+            try {
+                const mainImageFile = eventMainImageUpload.files[0];
+                const additionalImageFiles = eventAdditionalImagesUpload.files;
+                const otherFiles = eventFilesUpload.files;
+
+                const existingEvent = editingEventIndex !== -1 ? state.events[currentDayDate][editingEventIndex] : {};
+                
+                const newMainImagePromise = readFileAsDataURL(mainImageFile);
+                const newAdditionalImagesPromise = Promise.all(Array.from(additionalImageFiles).map(file => readFileAsDataURL(file)));
+                const newFilesPromise = Promise.all(Array.from(otherFiles).map(file => readFileAsDataURL(file)));
+
+                const [newMainImageData, newAdditionalImagesData, newFilesData] = await Promise.all([newMainImagePromise, newAdditionalImagesPromise, newFilesPromise]);
+
+                const newEvent = {
+                    title: eventTitle,
+                    description: eventDesc,
+                    mainImageUrl: newMainImageData || existingEvent.mainImageUrl,
+                    additionalImages: (existingEvent.additionalImages || []).concat(newAdditionalImagesData),
+                    files: (existingEvent.files || []).concat(newFilesData),
+                    results: existingEvent.results || ''
+                };
+
+                const dateString = currentDayDate;
+                if (!state.events[dateString]) state.events[dateString] = [];
+
+                if (editingEventIndex !== -1) {
+                    state.events[dateString][editingEventIndex] = newEvent;
+                } else {
+                    state.events[dateString].push(newEvent);
+                }
+
+                saveData();
+                renderCalendar();
+                hideEventEditModal();
+
+            } catch (error) {
+                console.error("Error saving event:", error);
+                showAlert('Error', 'Could not save event attachments. A file might be too large.');
+            } finally {
+                 modalSaveBtn.disabled = false;
+                 modalSaveBtn.textContent = 'Save Event';
+            }
+        });
+
+        // --- Article Modal ---
+        const articleModal = document.getElementById('article-modal');
+        
+        function showArticleModal(dateString, eventIndex) {
+            const event = state.events[dateString][eventIndex];
+            if (!event) return;
+
+            document.getElementById('article-title').textContent = event.title;
+            document.getElementById('article-description').textContent = event.description;
+            
+            const mainImage = document.getElementById('article-main-image');
+            if(event.mainImageUrl && event.mainImageUrl.dataUrl) {
+                mainImage.src = event.mainImageUrl.dataUrl;
+                mainImage.style.display = 'block';
+            } else {
+                mainImage.style.display = 'none';
+            }
+
+            const additionalImagesContainer = document.getElementById('article-additional-images-container');
+            const additionalImagesDiv = document.getElementById('article-additional-images');
+            additionalImagesDiv.innerHTML = '';
+            if(event.additionalImages && event.additionalImages.length > 0) {
+                event.additionalImages.forEach(imgData => {
+                    const img = document.createElement('img');
+                    img.src = imgData.dataUrl;
+                    additionalImagesDiv.appendChild(img);
+                });
+                additionalImagesContainer.style.display = 'block';
+            } else {
+                additionalImagesContainer.style.display = 'none';
+            }
+
+            const filesContainer = document.getElementById('article-files-container');
+            const filesDiv = document.getElementById('article-files');
+            filesDiv.innerHTML = '';
+             if(event.files && event.files.length > 0) {
+                event.files.forEach(fileData => {
+                    const link = document.createElement('a');
+                    link.href = fileData.dataUrl;
+                    link.download = fileData.name;
+                    link.textContent = fileData.name;
+                    filesDiv.appendChild(link);
+                });
+                filesContainer.style.display = 'block';
+            } else {
+                filesContainer.style.display = 'none';
+            }
+
+            const resultsContainer = document.getElementById('article-results-container');
+            const resultsDiv = document.getElementById('article-results');
+            if(event.results) {
+                resultsDiv.textContent = event.results;
+                resultsContainer.style.display = 'block';
+            } else {
+                resultsContainer.style.display = 'none';
+            }
+            
+            // Show/hide admin/teacher buttons
+            const isAuthorized = state.userRole === 'admin' || state.userRole === 'teacher';
+            document.getElementById('article-publish-results').classList.toggle('hidden', !isAuthorized);
+            document.getElementById('article-edit').classList.toggle('hidden', !isAuthorized);
+
+            // Setup button listeners
+            const editBtn = document.getElementById('article-edit');
+            const publishBtn = document.getElementById('article-publish-results');
+
+            editBtn.onclick = () => {
+                hideArticleModal();
+                showEventEditModal(dateString, event, eventIndex);
+            };
+            publishBtn.onclick = () => {
+                hideArticleModal();
+                showResultsModal(dateString, eventIndex);
+            };
+
+            articleModal.style.display = 'flex';
+        }
+        
+        function hideArticleModal() {
+            articleModal.style.display = 'none';
+        }
+        document.getElementById('article-close').addEventListener('click', hideArticleModal);
+
+        // --- Results Modal ---
+        const resultsModal = document.getElementById('results-modal');
+        const resultsTextarea = document.getElementById('results-text');
+        
+        function showResultsModal(dateString, eventIndex) {
+            const event = state.events[dateString][eventIndex];
+            resultsTextarea.value = event.results || '';
+            resultsModal.style.display = 'flex';
+
+            document.getElementById('results-save').onclick = () => {
+                state.events[dateString][eventIndex].results = resultsTextarea.value;
+                saveData();
+                renderCalendar();
+                hideResultsModal();
+            };
+        }
+        function hideResultsModal() {
+            resultsModal.style.display = 'none';
+        }
+        document.getElementById('results-cancel').addEventListener('click', hideResultsModal);
+
+        // --- Navigation and State Management ---
+        function showSection(sectionId) {
+            sections.forEach(section => {
+                section.classList.remove('active');
+            });
+            document.getElementById(sectionId).classList.add('active');
+        }
+
+        function updateNav() {
+            navButtons.forEach(btn => btn.classList.remove('active'));
+            const activeSectionId = document.querySelector('section.active').id;
+            const activeNavButton = document.querySelector(`nav button[data-tab="${activeSectionId}"]`);
+            if (activeNavButton) {
+                activeNavButton.classList.add('active');
+            }
+        }
+
+        function populateLoginSchoolDropdown() {
+            const schoolSelect = document.getElementById('log-school-name');
+            if (schoolSelect) {
+                schoolSelect.innerHTML = '<option value="" disabled selected>Select your school</option>'; // Add a placeholder
+                state.schools.forEach(school => {
+                    const option = document.createElement('option');
+                    option.value = school.name;
+                    option.textContent = school.name;
+                    schoolSelect.appendChild(option);
+                });
+            }
+        }
+
+        navButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                const tab = button.getAttribute('data-tab');
+                if (tab === 'logout') {
+                    logout();
+                } else {
+                    if (tab === 'login') {
+                        populateLoginSchoolDropdown();
+                    }
+                    showSection(tab);
+                    updateNav();
+                }
+            });
+        });
+
+        function login(role, username, password, schoolName, secondaryId) {
+            let success = false;
+            let user = null;
+
+            if (role === 'admin') {
+                const admin = state.admins.find(a => a.id === username && a.password === password && a.school === schoolName);
+                if (admin) {
+                    success = true;
+                    user = admin;
+                }
+            } else if (role === 'teacher') {
+                const teacher = state.teachers.find(t => t.name === username && t.id === secondaryId && t.password === password && t.school === schoolName);
+                if (teacher) {
+                    success = true;
+                    user = teacher;
+                }
+            } else if (role === 'student') {
+                const student = state.students.find(s => s.name === username && s.id === secondaryId && s.password === password && s.school === schoolName);
+                if (student) {
+                    success = true;
+                    user = student;
+                }
+            }
+
+            if (success) {
+                state.loggedInUser = user;
+                state.userRole = role;
+                showAlert('Login Successful', `Welcome, ${role} ${user.name || user.id}!`);
+                updateUIForRole(role);
+                showSection('home');
+                updateNav();
+            } else {
+                showAlert('Login Failed', 'Invalid credentials for the selected school. Please try again.');
+            }
+        }
+
+        function logout() {
+            state.loggedInUser = null;
+            state.userRole = null;
+            showAlert('Logged Out', 'You have been successfully logged out.');
+            updateUIForRole(null);
+            showSection('home');
+            updateNav();
+        }
+
+        function updateUIForRole(role) {
+            const allNavItems = [navAdmin, navManageTeachers, navManageStudents, navPlan, navLogout];
+            allNavItems.forEach(item => item.classList.add('hidden'));
+
+            document.getElementById('nav-register').classList.remove('hidden');
+            document.getElementById('nav-login').classList.remove('hidden');
+            
+            if (role === 'admin') {
+                navAdmin.classList.remove('hidden');
+                navPlan.classList.remove('hidden');
+                document.getElementById('nav-register').classList.add('hidden');
+                document.getElementById('nav-login').classList.add('hidden');
+                navLogout.classList.remove('hidden');
+                populateAdminDashboard();
+            } else if (role === 'teacher') {
+                navManageTeachers.classList.remove('hidden');
+                navManageStudents.classList.remove('hidden');
+                navPlan.classList.remove('hidden');
+                navLogout.classList.remove('hidden');
+                document.getElementById('nav-register').classList.add('hidden');
+                document.getElementById('nav-login').classList.add('hidden');
+                populateTeacherLists();
+            } else if (role === 'student') {
+                navPlan.classList.remove('hidden');
+                navLogout.classList.remove('hidden');
+                document.getElementById('nav-register').classList.add('hidden');
+                document.getElementById('nav-login').classList.add('hidden');
+            }
+            renderCalendar();
+        }
+        
+        // --- Form Submission Handlers ---
+        adminRegisterForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const schoolName = document.getElementById('reg-school-name').value;
+            const adminId = document.getElementById('reg-admin-id').value;
+            const password = document.getElementById('reg-password').value;
+
+            if (state.schools.some(s => s.name === schoolName)) {
+                showAlert('Registration Error', 'A school with this name already exists.');
+                return;
+            }
+            if (state.admins.some(a => a.id === adminId)) {
+                showAlert('Registration Error', 'An admin with this ID already exists.');
+                return;
+            }
+
+            state.schools.push({ name: schoolName });
+            state.admins.push({
+                id: adminId,
+                password: password,
+                school: schoolName
+            });
+            saveData();
+            populateLoginSchoolDropdown(); // Update the dropdown with the new school
+            showAlert('Success', 'School and Admin account created successfully. You can now log in.');
+            adminRegisterForm.reset();
+            showSection('login');
+            updateNav();
+        });
+
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const role = document.querySelector('input[name="login-role"]:checked').value;
+            const schoolName = document.getElementById('log-school-name').value;
+            let username, password, secondaryId;
+
+            if (!schoolName) {
+                showAlert('Login Error', 'Please select a school to proceed.');
+                return;
+            }
+
+            if (role === 'admin') {
+                username = document.getElementById('log-admin-id').value.trim();
+            } else if (role === 'teacher') {
+                username = document.getElementById('log-teacher-name').value.trim();
+                secondaryId = document.getElementById('log-teacher-id').value.trim();
+            } else if (role === 'student') {
+                username = document.getElementById('log-student-name').value.trim();
+                secondaryId = document.getElementById('log-student-id').value.trim();
+            }
+            password = document.getElementById('log-password').value.trim();
+
+            login(role, username, password, schoolName, secondaryId);
+            loginForm.reset();
+        });
+
+        document.querySelectorAll('input[name="login-role"]').forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                const role = e.target.value;
+                document.querySelectorAll('.admin-login, .teacher-login, .student-login').forEach(input => {
+                    input.classList.add('hidden');
+                });
+                document.querySelector(`.${role}-login`).classList.remove('hidden');
+            });
+        });
+
+        // --- Admin Section Logic ---
+        adminAddTeacherForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const teacherName = document.getElementById('admin-add-teacher-name').value;
+            const teacherId = document.getElementById('admin-add-teacher-id').value;
+            const teacherPassword = document.getElementById('admin-add-teacher-password').value;
+            const teacherSchool = document.getElementById('admin-add-teacher-school').value;
+            if (state.teachers.some(t => t.id === teacherId && t.school === teacherSchool)) {
+                showAlert('Error', 'A teacher with this ID already exists in this school.');
+                return;
+            }
+            state.teachers.push({
+                name: teacherName,
+                id: teacherId,
+                password: teacherPassword,
+                school: teacherSchool,
+            });
+            saveData();
+            showAlert('Success', `Teacher '${teacherName}' has been added.`);
+            adminAddTeacherForm.reset();
+            populateAdminDashboard();
+        });
+
+        function populateAdminDashboard() {
+            // Populate Schools list
+            const schoolList = document.getElementById('school-list');
+            schoolList.innerHTML = '';
+            state.schools.forEach(school => {
+                const li = document.createElement('li');
+                li.className = 'list-item';
+                li.innerHTML = `<span>${school.name}</span>`;
+                schoolList.appendChild(li);
+            });
+
+            // Populate Teachers list
+            const teacherList = document.getElementById('teacher-list');
+            teacherList.innerHTML = '';
+            state.teachers.forEach(teacher => {
+                const li = document.createElement('li');
+                li.className = 'list-item';
+                li.innerHTML = `<span>${teacher.name} (ID: ${teacher.id}) (${teacher.school})</span><button onclick="removeTeacher('${teacher.id}', '${teacher.school}')">Remove</button>`;
+                teacherList.appendChild(li);
+            });
+            
+            // Populate School select dropdown for adding teachers
+            const selectElement = document.getElementById('admin-add-teacher-school');
+            if (selectElement) {
+                selectElement.innerHTML = '';
+                state.schools.forEach(school => {
+                    const option = document.createElement('option');
+                    option.value = school.name;
+                    option.textContent = school.name;
+                    selectElement.appendChild(option);
+                });
+            }
+        }
+
+        window.removeTeacher = function(teacherId, schoolName) {
+            state.teachers = state.teachers.filter(t => !(t.id === teacherId && t.school === schoolName));
+            saveData();
+            populateAdminDashboard();
+        };
+
+        // --- Teacher Section Logic ---
+        teacherAddStudentForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const studentName = document.getElementById('student-name').value;
+            const studentId = document.getElementById('student-id').value;
+            const studentPassword = document.getElementById('student-password').value;
+            if (state.students.some(s => s.id === studentId)) {
+                showAlert('Error', 'A student with this ID already exists.');
+                return;
+            }
+            state.students.push({
+                name: studentName,
+                id: studentId,
+                password: studentPassword,
+                school: state.loggedInUser.school,
+            });
+            saveData();
+            showAlert('Success', `Student '${studentName}' has been added.`);
+            teacherAddStudentForm.reset();
+            populateTeacherLists();
+        });
+
+        function populateTeacherLists() {
+            const schoolTeachersList = document.getElementById('teacher-list-school');
+            schoolTeachersList.innerHTML = '';
+            state.teachers.filter(t => t.school === state.loggedInUser.school).forEach(teacher => {
+                const li = document.createElement('li');
+                li.className = 'list-item';
+                li.innerHTML = `<span>${teacher.name}</span>`;
+                schoolTeachersList.appendChild(li);
+            });
+
+            const studentList = document.getElementById('student-list');
+            studentList.innerHTML = '';
+            state.students.filter(s => s.school === state.loggedInUser.school).forEach(student => {
+                const li = document.createElement('li');
+                li.className = 'list-item';
+                li.innerHTML = `<span>${student.name} (ID: ${student.id})</span><button onclick="removeStudentByTeacher('${student.id}')">Remove</button>`;
+                studentList.appendChild(li);
+            });
+        }
+        
+        window.removeStudentByTeacher = function(studentId) {
+            state.students = state.students.filter(s => s.id !== studentId);
+            saveData();
+            populateTeacherLists();
+        };
+
+        // --- Calendar Logic ---
+        const calendarGrid = document.querySelector('.calendar-grid');
+        const monthYearHeading = document.getElementById('current-month-year');
+        const prevMonthBtn = document.getElementById('prev-month');
+        const nextMonthBtn = document.getElementById('next-month');
+        const todayButton = document.getElementById('today-button');
+
+        function renderCalendar() {
+            const year = state.currentDate.getFullYear();
+            const month = state.currentDate.getMonth();
+            
+            monthYearHeading.textContent = `${state.currentDate.toLocaleString('default', { month: 'long' })} ${year}`;
+            
+            const firstDay = new Date(year, month, 1).getDay();
+            const lastDay = new Date(year, month + 1, 0).getDate();
+            
+            const daysInPreviousMonth = new Date(year, month, 0).getDate();
+            const prevMonthStart = daysInPreviousMonth - firstDay + 1;
+            
+            const calendarDays = [];
+            
+            for (let i = prevMonthStart; i <= daysInPreviousMonth; i++) {
+                calendarDays.push({ day: i, inactive: true });
+            }
+            for (let i = 1; i <= lastDay; i++) {
+                calendarDays.push({ day: i, inactive: false });
+            }
+            let nextMonthDay = 1;
+            while (calendarDays.length < 42) {
+                calendarDays.push({ day: nextMonthDay++, inactive: true });
+            }
+            
+            while (calendarGrid.children.length > 7) {
+                calendarGrid.removeChild(calendarGrid.lastChild);
+            }
+            
+            calendarDays.forEach((day, index) => {
+                const dayElement = document.createElement('div');
+                dayElement.classList.add('calendar-day');
+                dayElement.innerHTML = `<span class="day-number">${day.day}</span>`;
+                if (day.inactive) {
+                    dayElement.classList.add('inactive');
+                } else {
+                    const dateString = `${year}-${String(month + 1).padStart(2, '0')}-${String(day.day).padStart(2, '0')}`;
+                    const events = state.events[dateString] || [];
+                    
+                    if (state.userRole === 'teacher' || state.userRole === 'admin') {
+                        dayElement.addEventListener('click', () => {
+                            showEventEditModal(dateString);
+                        });
+                    }
+
+                    events.forEach((event, eventIndex) => {
+                        const eventDiv = document.createElement('div');
+                        eventDiv.className = 'event';
+                        
+                        const textSpan = document.createElement('span');
+                        textSpan.textContent = event.title;
+                        eventDiv.appendChild(textSpan);
+
+                        if (event.mainImageUrl && event.mainImageUrl.dataUrl) {
+                            const eventImage = document.createElement('img');
+                            eventImage.src = event.mainImageUrl.dataUrl;
+                            eventImage.className = 'event-main-image';
+                            eventDiv.appendChild(eventImage);
+                        }
+
+                        // Always open article view on click
+                        eventDiv.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            showArticleModal(dateString, eventIndex);
+                        });
+
+                        if (state.userRole === 'teacher' || state.userRole === 'admin') {
+                            eventDiv.addEventListener('dblclick', (e) => {
+                                e.stopPropagation();
+                                state.events[dateString].splice(eventIndex, 1);
+                                if (state.events[dateString].length === 0) {
+                                    delete state.events[dateString];
+                                }
+                                saveData();
+                                renderCalendar();
+                            });
+                        }
+                        dayElement.appendChild(eventDiv);
+                    });
+                }
